@@ -1,0 +1,8 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Booking.Application\Booking.Application.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Ticketing.BuildingBlocks\Ticketing.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+</Project>
