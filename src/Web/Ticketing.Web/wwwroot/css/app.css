@@ -1,0 +1,181 @@
+body {
+    background: #f6f7fb;
+}
+
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1.5rem;
+    background: #1f2547;
+    color: #fff;
+}
+
+.topbar .brand {
+    color: #fff;
+    font-weight: 600;
+    font-size: 1.25rem;
+    text-decoration: none;
+}
+
+.event-card {
+    display: block;
+    height: 100%;
+    padding: 1.25rem;
+    border-radius: 0.75rem;
+    background: #fff;
+    color: inherit;
+    text-decoration: none;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    transition: transform 0.15s;
+}
+
+.event-card:hover {
+    transform: translateY(-2px);
+}
+
+.event-card h2 {
+    font-size: 1.25rem;
+    margin: 0.25rem 0;
+}
+
+.event-date {
+    color: #5b63d3;
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+
+.booking-layout {
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.seat-map, .panel {
+    padding: 1.25rem;
+    border-radius: 0.75rem;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.panel {
+    position: sticky;
+    top: 1rem;
+}
+
+.stage {
+    margin: 0 auto 1.5rem;
+    width: 60%;
+    padding: 0.5rem;
+    border-radius: 0 0 2rem 2rem;
+    background: #e4e6f5;
+    text-align: center;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+}
+
+.section {
+    margin-bottom: 1.25rem;
+    text-align: center;
+}
+
+.section h3 {
+    font-size: 1rem;
+}
+
+.seat-row {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    margin-bottom: 4px;
+}
+
+.row-label {
+    width: 1.5rem;
+    font-size: 0.75rem;
+    color: #999;
+}
+
+.seat {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px 4px 2px 2px;
+    transition: background-color 0.3s;
+}
+
+.seat.available { background: #7bd389; cursor: pointer; }
+.seat.available:hover { background: #3fa953; }
+.seat.selected { background: #5b63d3; cursor: pointer; }
+.seat.mine { background: #f2a93b; }
+.seat.taken { background: #d3d5de; }
+
+.legend {
+    display: flex;
+    justify-content: center;
+    gap: 1.25rem;
+    font-size: 0.875rem;
+}
+
+.legend i {
+    vertical-align: middle;
+}
+
+.countdown {
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    width: 100%;
+    padding: 0.6rem 1.25rem;
+    background: lightyellow;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    z-index: 1000;
+}
+
+#blazor-error-ui .dismiss {
+    position: absolute;
+    right: 0.75rem;
+    cursor: pointer;
+}
+
+.loading-progress {
+    position: absolute;
+    display: block;
+    width: 8rem;
+    height: 8rem;
+    inset: 20vh 0 auto 0;
+    margin: 0 auto;
+}
+
+.loading-progress circle {
+    fill: none;
+    stroke: #e0e0e0;
+    stroke-width: 0.6rem;
+    transform-origin: 50% 50%;
+    transform: rotate(-90deg);
+}
+
+.loading-progress circle:last-child {
+    stroke: #5b63d3;
+    stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
+    transition: stroke-dasharray 0.05s ease-in-out;
+}
+
+.loading-progress-text {
+    position: absolute;
+    text-align: center;
+    inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
+}
+
+.loading-progress-text:after {
+    content: var(--blazor-load-percentage-text, "Loading");
+}
+

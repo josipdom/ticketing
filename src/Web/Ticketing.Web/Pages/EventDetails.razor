@@ -1,0 +1,236 @@
+@page "/events/{EventId:guid}"
+@implements IAsyncDisposable
+@using Microsoft.AspNetCore.SignalR.Client
+@inject TicketingApi Api
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthenticationState
+
+<PageTitle>@(_seatMap?.EventName ?? "Event")</PageTitle>
+
+@if (_seatMap is null)
+{
+    <p>Loading...</p>
+    return;
+}
+
+<h1>@_seatMap.EventName</h1>
+<p class="text-muted">@_seatMap.VenueName, @_seatMap.StartsAt.LocalDateTime.ToString("dddd, d MMMM yyyy HH:mm")</p>
+
+<div class="booking-layout">
+    <section class="seat-map">
+        <div class="stage">Stage</div>
+
+        @foreach (var section in _seatMap.Sections)
+        {
+            <div class="section">
+                <h3>@section.Name <span class="text-muted">@section.Price.ToString("0.00") EUR</span></h3>
+                @foreach (var row in section.Rows)
+                {
+                    <div class="seat-row">
+                        <span class="row-label">@row.Number</span>
+                        @foreach (var seatId in row.SeatIds)
+                        {
+                            <button class="seat @SeatCss(seatId)" title="@seatId"
+                                    disabled="@(!CanSelect(seatId))" @onclick="() => ToggleSeat(seatId)"></button>
+                        }
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="legend">
+            <span><i class="seat available"></i> Available</span>
+            <span><i class="seat selected"></i> Selected</span>
+            <span><i class="seat mine"></i> Your hold</span>
+            <span><i class="seat taken"></i> Taken</span>
+        </div>
+    </section>
+
+    <aside class="panel">
+        @if (_hold is not null)
+        {
+            <h4>Your seats</h4>
+            <p>@string.Join(", ", _hold.SeatIds)</p>
+            <p>Total: <strong>@_hold.Total.ToString("0.00") EUR</strong></p>
+            <p class="countdown">Held for @Remaining()</p>
+            <button class="btn btn-outline-danger w-100" disabled="@_busy" @onclick="ReleaseHold">Release seats</button>
+        }
+        else
+        {
+            <h4>Pick your seats</h4>
+            <p>@_selected.Count selected (max 8)</p>
+            <p>Total: <strong>@SelectedTotal().ToString("0.00") EUR</strong></p>
+            <button class="btn btn-primary w-100" disabled="@(_busy || _selected.Count == 0)" @onclick="HoldSeats">
+                @(_isAuthenticated ? "Hold seats for 10 minutes" : "Log in to hold seats")
+            </button>
+        }
+
+        @if (_error is not null)
+        {
+            <div class="alert alert-warning mt-3">@_error</div>
+        }
+
+        <p class="small text-muted mt-3">Live: @(_hub?.State.ToString() ?? "connecting")</p>
+    </aside>
+</div>
+
+@code {
+    private const int MaxSeats = 8;
+
+    [Parameter] public Guid EventId { get; set; }
+
+    private readonly Dictionary<string, string> _status = [];
+    private readonly HashSet<string> _selected = [];
+    private Dictionary<string, decimal> _prices = [];
+    private SeatMap? _seatMap;
+    private Hold? _hold;
+    private HubConnection? _hub;
+    private Timer? _countdown;
+    private bool _isAuthenticated;
+    private bool _busy;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthenticationState.GetAuthenticationStateAsync();
+        _isAuthenticated = auth.User.Identity?.IsAuthenticated == true;
+
+        _seatMap = await Api.GetSeatMapAsync(EventId);
+        if (_seatMap is null)
+            return;
+
+        _prices = _seatMap.Sections
+            .SelectMany(section => section.Rows.SelectMany(row => row.SeatIds).Select(seatId => (seatId, section.Price)))
+            .ToDictionary(x => x.seatId, x => x.Price);
+
+        // Join the live group before loading availability, so no change between the two is missed.
+        await ConnectHubAsync();
+        await LoadAvailabilityAsync();
+
+        if (_isAuthenticated)
+            _hold = await Api.GetCurrentHoldAsync(EventId);
+
+        _countdown = new Timer(_ => InvokeAsync(OnTick), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    private async Task ConnectHubAsync()
+    {
+        _hub = new HubConnectionBuilder()
+            .WithUrl(Navigation.ToAbsoluteUri("/hubs/seats"))
+            .WithAutomaticReconnect()
+            .Build();
+
+        _hub.On<Guid, string[], string>("SeatsChanged", (_, seatIds, status) => InvokeAsync(() => ApplyChange(seatIds, status)));
+
+        // Updates sent while disconnected are lost, so reload the full state after reconnecting.
+        _hub.Reconnected += async _ =>
+        {
+            await _hub.InvokeAsync("JoinEvent", EventId);
+            await InvokeAsync(LoadAvailabilityAsync);
+        };
+
+        await _hub.StartAsync();
+        await _hub.InvokeAsync("JoinEvent", EventId);
+    }
+
+    private async Task LoadAvailabilityAsync()
+    {
+        foreach (var seat in await Api.GetAvailabilityAsync(EventId))
+            _status[seat.SeatId] = seat.Status;
+        StateHasChanged();
+    }
+
+    private void ApplyChange(string[] seatIds, string status)
+    {
+        foreach (var seatId in seatIds)
+        {
+            _status[seatId] = status;
+            if (status != "Available")
+                _selected.Remove(seatId);
+        }
+
+        if (_hold is not null && status == "Available" && seatIds.Intersect(_hold.SeatIds).Any())
+            _hold = null;
+
+        StateHasChanged();
+    }
+
+    private void ToggleSeat(string seatId)
+    {
+        _error = null;
+        if (!_selected.Remove(seatId) && _selected.Count < MaxSeats)
+            _selected.Add(seatId);
+    }
+
+    private async Task HoldSeats()
+    {
+        if (!_isAuthenticated)
+        {
+            Navigation.NavigateToLogin("authentication/login");
+            return;
+        }
+
+        _busy = true;
+        var result = await Api.CreateHoldAsync(EventId, _selected);
+        _busy = false;
+
+        if (result.IsSuccess)
+        {
+            _hold = result.Value;
+            _selected.Clear();
+        }
+        else
+        {
+            _error = result.Error;
+            await LoadAvailabilityAsync();
+        }
+    }
+
+    private async Task ReleaseHold()
+    {
+        _busy = true;
+        _error = await Api.ReleaseHoldAsync(_hold!.Id);
+        _busy = false;
+        if (_error is null)
+            _hold = null;
+    }
+
+    private void OnTick()
+    {
+        if (_hold is not null && _hold.ExpiresAt <= DateTimeOffset.UtcNow)
+        {
+            _hold = null;
+            _error = "Your hold expired and the seats were released.";
+        }
+        StateHasChanged();
+    }
+
+    private bool IsMine(string seatId) => _hold?.SeatIds.Contains(seatId) == true;
+
+    private bool CanSelect(string seatId) =>
+        _hold is null && _status.GetValueOrDefault(seatId) == "Available";
+
+    private string SeatCss(string seatId) => seatId switch
+    {
+        _ when IsMine(seatId) => "mine",
+        _ when _selected.Contains(seatId) => "selected",
+        _ when _status.GetValueOrDefault(seatId) == "Available" => "available",
+        _ => "taken"
+    };
+
+    private decimal SelectedTotal() => _selected.Sum(seatId => _prices.GetValueOrDefault(seatId));
+
+    private string Remaining()
+    {
+        var left = _hold!.ExpiresAt - DateTimeOffset.UtcNow;
+        return left <= TimeSpan.Zero ? "0:00" : $"{(int)left.TotalMinutes}:{left.Seconds:00}";
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_countdown is not null)
+            await _countdown.DisposeAsync();
+        if (_hub is not null)
+            await _hub.DisposeAsync();
+    }
+}
