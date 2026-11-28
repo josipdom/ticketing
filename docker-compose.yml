@@ -1,0 +1,128 @@
+x-service-environment: &service-environment
+  ASPNETCORE_ENVIRONMENT: Development
+  ConnectionStrings__RabbitMq: amqp://ticketing:ticketing@rabbitmq:5672
+  # Tokens are issued for the URL the browser uses, but containers reach Keycloak by its service name.
+  Auth__Authority: http://localhost:8080/realms/ticketing
+  Auth__MetadataAddress: http://keycloak:8080/realms/ticketing/.well-known/openid-configuration
+  Auth__RequireHttpsMetadata: "false"
+
+services:
+  gateway:
+    build:
+      context: .
+      args:
+        PROJECT: src/Gateway/Ticketing.Gateway/Ticketing.Gateway.csproj
+        ASSEMBLY: Ticketing.Gateway
+    environment:
+      ReverseProxy__Clusters__catalog__Destinations__primary__Address: http://catalog:8080
+      ReverseProxy__Clusters__booking__Destinations__primary__Address: http://booking:8080
+    ports:
+      - "5000:8080"
+    depends_on:
+      - catalog
+      - booking
+
+  catalog:
+    build:
+      context: .
+      args:
+        PROJECT: src/Services/Catalog/Catalog.Api/Catalog.Api.csproj
+        ASSEMBLY: Catalog.Api
+    environment:
+      <<: *service-environment
+      ConnectionStrings__CatalogDb: Host=postgres;Port=5432;Database=catalog;Username=ticketing;Password=ticketing;Gss Encryption Mode=Disable
+    ports:
+      - "5101:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  booking:
+    build:
+      context: .
+      args:
+        PROJECT: src/Services/Booking/Booking.Api/Booking.Api.csproj
+        ASSEMBLY: Booking.Api
+    environment:
+      <<: *service-environment
+      ConnectionStrings__BookingDb: Host=postgres;Port=5432;Database=booking;Username=ticketing;Password=ticketing;Gss Encryption Mode=Disable
+      ConnectionStrings__Redis: redis:6379
+    ports:
+      - "5102:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    # One server, one database per service. Services never read each other's databases.
+    environment:
+      POSTGRES_USER: ticketing
+      POSTGRES_PASSWORD: ticketing
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketing"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ticketing
+      RABBITMQ_DEFAULT_PASS: ticketing
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./docker/keycloak/ticketing-realm.json:/opt/keycloak/data/import/ticketing-realm.json:ro
+    healthcheck:
+      # The image has no curl, so the check talks HTTP over bash's /dev/tcp.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  postgres-data:
