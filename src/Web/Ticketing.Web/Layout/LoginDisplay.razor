@@ -1,0 +1,17 @@
+﻿@inject NavigationManager Navigation
+
+<div>
+    <AuthorizeView>
+        <Authorized>
+            <span class="me-3">@context.User.Identity?.Name</span>
+            <button class="btn btn-sm btn-outline-light" @onclick="LogOut">Log out</button>
+        </Authorized>
+        <NotAuthorized>
+            <a class="btn btn-sm btn-light" href="authentication/login">Log in</a>
+        </NotAuthorized>
+    </AuthorizeView>
+</div>
+
+@code {
+    private void LogOut() => Navigation.NavigateToLogout("authentication/logout");
+}

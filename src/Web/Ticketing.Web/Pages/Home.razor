@@ -1,0 +1,40 @@
+﻿@page "/"
+@inject TicketingApi Api
+
+<PageTitle>Upcoming events</PageTitle>
+
+<h1 class="mb-4">Upcoming events</h1>
+
+@if (_events is null)
+{
+    <p>Loading...</p>
+}
+else if (_events.Count == 0)
+{
+    <p>No events yet. The demo data appears a few seconds after the services start.</p>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var e in _events)
+        {
+            <div class="col-md-4">
+                <a class="event-card" href="events/@e.Id">
+                    <div class="event-date">@e.StartsAt.LocalDateTime.ToString("ddd, d MMM yyyy HH:mm")</div>
+                    <h2>@e.Name</h2>
+                    <div class="text-muted">@e.VenueName, @e.City</div>
+                    @if (e.PriceFrom is { } price)
+                    {
+                        <div class="mt-2">from <strong>@price.ToString("0.00") EUR</strong></div>
+                    }
+                </a>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private IReadOnlyList<EventSummary>? _events;
+
+    protected override async Task OnInitializedAsync() => _events = await Api.GetEventsAsync();
+}
