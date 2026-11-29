@@ -49,6 +49,7 @@ internal sealed class UnitOfWork(BookingDbContext dbContext) : IUnitOfWork
             throw postgres.ConstraintName switch
             {
                 BookingDbContext.OneActiveHoldIndex => new ActiveHoldExistsException(),
+                BookingDbContext.OrderIdempotencyIndex => new DuplicateIdempotencyKeyException(),
                 _ => exception
             };
         }

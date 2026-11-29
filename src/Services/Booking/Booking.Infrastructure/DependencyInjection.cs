@@ -9,6 +9,7 @@ using Ticketing.BuildingBlocks;
 using Ticketing.BuildingBlocks.Health;
 using Ticketing.BuildingBlocks.Messaging;
 using Ticketing.Contracts.Catalog;
+using Ticketing.Contracts.Payments;
 
 namespace Booking.Infrastructure;
 
@@ -24,11 +25,16 @@ public static class DependencyInjection
         services.AddScoped<IHoldRepository, HoldRepository>();
         services.AddScoped<ISeatInventory, SeatInventory>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IOutbox, Outbox>();
 
         services.AddMessaging<BookingDbContext>(configuration, "booking")
-            .Subscribe<EventPublished, EventPublishedHandler>();
+            .Subscribe<EventPublished, EventPublishedHandler>()
+            .Subscribe<PaymentSucceeded, PaymentSucceededHandler>()
+            .Subscribe<PaymentFailed, PaymentFailedHandler>()
+            .Subscribe<PaymentRefunded, PaymentRefundedHandler>();
 
-        services.AddHostedService<HoldExpiryJob>();
+        services.AddHostedService<ExpiryJob>();
 
         return services;
     }

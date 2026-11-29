@@ -4,6 +4,7 @@ using Booking.Api.Realtime;
 using Booking.Application;
 using Booking.Application.Abstractions;
 using Booking.Application.Holds;
+using Booking.Application.Orders;
 using Booking.Infrastructure;
 using Booking.Infrastructure.Persistence;
 using StackExchange.Redis;
@@ -17,6 +18,7 @@ builder.Services.AddControllers();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddBookingRateLimiting();
 builder.Services.Configure<HoldOptions>(builder.Configuration.GetSection(HoldOptions.SectionName));
+builder.Services.Configure<OrderOptions>(builder.Configuration.GetSection(OrderOptions.SectionName));
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);

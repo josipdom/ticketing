@@ -7,10 +7,12 @@ namespace Booking.Infrastructure.Persistence;
 public sealed class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbContext(options)
 {
     public const string OneActiveHoldIndex = "IX_Holds_EventId_UserId_Active";
+    public const string OrderIdempotencyIndex = "IX_Orders_UserId_IdempotencyKey";
 
     public DbSet<BookableEvent> Events => Set<BookableEvent>();
     public DbSet<EventSeat> Seats => Set<EventSeat>();
     public DbSet<Hold> Holds => Set<Hold>();
+    public DbSet<Order> Orders => Set<Order>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -48,6 +50,25 @@ public sealed class BookingDbContext(DbContextOptions<BookingDbContext> options)
                 .IsUnique()
                 .HasFilter("\"Status\" = 'Active'");
             hold.HasIndex(h => h.ExpiresAt).HasFilter("\"Status\" = 'Active'");
+        });
+
+        modelBuilder.Entity<Order>(order =>
+        {
+            order.HasKey(o => o.Id);
+            order.Property(o => o.Id).ValueGeneratedNever();
+            order.Property(o => o.UserId).HasMaxLength(100);
+            order.Property(o => o.IdempotencyKey).HasMaxLength(100);
+            order.Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
+            order.Property(o => o.Total).HasPrecision(10, 2);
+            order.Property(o => o.CancellationReason).HasMaxLength(200);
+            order.Property(o => o.Version).IsRowVersion();
+            order.OwnsMany(o => o.Lines, line => line.ToJson());
+            order.HasOne<Hold>().WithOne().HasForeignKey<Order>(o => o.HoldId);
+
+            order.HasIndex(o => new { o.UserId, o.IdempotencyKey })
+                .HasDatabaseName(OrderIdempotencyIndex)
+                .IsUnique();
+            order.HasIndex(o => o.PaymentDeadline).HasFilter("\"Status\" = 'PendingPayment'");
         });
 
         modelBuilder.AddOutboxAndInbox();
