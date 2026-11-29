@@ -50,6 +50,16 @@ public sealed class Hold
         Status = HoldStatus.Released;
     }
 
+    // The order takes over the seats; from now on the order's payment deadline decides, not this hold.
+    public void MarkOrdered(DateTimeOffset now)
+    {
+        EnsureActive();
+        if (IsExpiredAt(now))
+            throw new BookingRuleException("The hold has expired. Select your seats again.");
+
+        Status = HoldStatus.Ordered;
+    }
+
     public void Expire(DateTimeOffset now)
     {
         EnsureActive();
@@ -70,5 +80,6 @@ public enum HoldStatus
 {
     Active,
     Released,
-    Expired
+    Expired,
+    Ordered
 }
