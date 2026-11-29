@@ -16,11 +16,15 @@ services:
     environment:
       ReverseProxy__Clusters__catalog__Destinations__primary__Address: http://catalog:8080
       ReverseProxy__Clusters__booking__Destinations__primary__Address: http://booking:8080
+      ReverseProxy__Clusters__payments__Destinations__primary__Address: http://payments:8080
+      ReverseProxy__Clusters__tickets__Destinations__primary__Address: http://tickets:8080
     ports:
       - "5000:8080"
     depends_on:
       - catalog
       - booking
+      - payments
+      - tickets
 
   catalog:
     build:
@@ -57,6 +61,44 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  payments:
+    build:
+      context: .
+      args:
+        PROJECT: src/Services/Payments/Payments.Api/Payments.Api.csproj
+        ASSEMBLY: Payments.Api
+    environment:
+      <<: *service-environment
+      ConnectionStrings__PaymentsDb: Host=postgres;Port=5432;Database=payments;Username=ticketing;Password=ticketing;Gss Encryption Mode=Disable
+    ports:
+      - "5103:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  tickets:
+    build:
+      context: .
+      args:
+        PROJECT: src/Services/Tickets/Tickets.Api/Tickets.Api.csproj
+        ASSEMBLY: Tickets.Api
+    environment:
+      <<: *service-environment
+      ConnectionStrings__TicketsDb: Host=postgres;Port=5432;Database=tickets;Username=ticketing;Password=ticketing;Gss Encryption Mode=Disable
+    ports:
+      - "5104:8080"
+    depends_on:
+      postgres:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
