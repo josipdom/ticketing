@@ -14,6 +14,24 @@ public sealed record SeatAvailability(string SeatId, string Status);
 
 public sealed record Hold(Guid Id, Guid EventId, IReadOnlyList<string> SeatIds, DateTimeOffset ExpiresAt, string Status, decimal Total);
 
+public sealed record Order(
+    Guid Id,
+    Guid EventId,
+    string Status,
+    decimal Total,
+    string Currency,
+    IReadOnlyList<OrderLine> Lines,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset PaymentDeadline,
+    string? CancellationReason);
+
+public sealed record OrderLine(string SeatId, string SectionCode, decimal Price);
+
+public sealed record Payment(Guid Id, Guid OrderId, decimal Amount, string Currency, string Status, string? FailureReason);
+
+public sealed record Ticket(
+    Guid Id, Guid OrderId, string EventName, DateTimeOffset StartsAt, string SeatId, string SectionCode,
+    decimal Price, string Code, string QrCodeDataUri);
 
 public sealed record ApiResult<T>(T? Value, string? Error)
 {

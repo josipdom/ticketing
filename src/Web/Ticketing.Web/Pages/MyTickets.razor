@@ -1,0 +1,39 @@
+@page "/tickets"
+@attribute [Authorize]
+@inject TicketingApi Api
+
+<PageTitle>My tickets</PageTitle>
+
+<h1 class="mb-4">My tickets</h1>
+
+@if (_tickets is null)
+{
+    <p>Loading...</p>
+}
+else if (_tickets.Count == 0)
+{
+    <p>No tickets yet. Tickets appear a moment after the payment is confirmed.</p>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var ticket in _tickets)
+        {
+            <div class="col-md-4">
+                <div class="ticket">
+                    <div class="event-date">@ticket.StartsAt.LocalDateTime.ToString("ddd, d MMM yyyy HH:mm")</div>
+                    <h2>@ticket.EventName</h2>
+                    <div>Seat <strong>@ticket.SeatId</strong></div>
+                    <img src="@ticket.QrCodeDataUri" alt="QR code for seat @ticket.SeatId" />
+                    <div class="small text-muted">@ticket.Price.ToString("0.00") EUR</div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private IReadOnlyList<Ticket>? _tickets;
+
+    protected override async Task OnInitializedAsync() => _tickets = await Api.GetTicketsAsync();
+}

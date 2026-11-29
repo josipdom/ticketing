@@ -179,3 +179,42 @@ body {
     content: var(--blazor-load-percentage-text, "Loading");
 }
 
+.topbar nav {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+}
+
+.nav-link-light {
+    color: #c9cdf2;
+    text-decoration: none;
+}
+
+.nav-link-light:hover {
+    color: #fff;
+}
+
+.ticket {
+    padding: 1.25rem;
+    border-radius: 0.75rem;
+    border-left: 6px solid #5b63d3;
+    background: #fff;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.ticket h2 {
+    font-size: 1.25rem;
+    margin: 0.25rem 0 0.5rem;
+}
+
+.ticket img {
+    display: block;
+    width: 180px;
+    margin: 0.75rem auto;
+    image-rendering: pixelated;
+}
+
+.status-confirmed { color: #2f9e44; }
+.status-cancelled { color: #c92a2a; }
+.status-refunding, .status-refunded { color: #e67700; }

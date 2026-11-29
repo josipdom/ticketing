@@ -1,7 +1,12 @@
 ﻿@inherits LayoutComponentBase
 
 <header class="topbar">
-    <a class="brand" href="">Ticketing</a>
+    <nav>
+        <a class="brand" href="">Ticketing</a>
+        <AuthorizeView>
+            <a class="nav-link-light" href="tickets">My tickets</a>
+        </AuthorizeView>
+    </nav>
     <LoginDisplay />
 </header>
 

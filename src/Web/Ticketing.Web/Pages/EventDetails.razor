@@ -53,6 +53,7 @@
             <p>@string.Join(", ", _hold.SeatIds)</p>
             <p>Total: <strong>@_hold.Total.ToString("0.00") EUR</strong></p>
             <p class="countdown">Held for @Remaining()</p>
+            <button class="btn btn-primary w-100 mb-2" disabled="@_busy" @onclick="Checkout">Continue to payment</button>
             <button class="btn btn-outline-danger w-100" disabled="@_busy" @onclick="ReleaseHold">Release seats</button>
         }
         else
@@ -89,6 +90,7 @@
     private bool _isAuthenticated;
     private bool _busy;
     private string? _error;
+    private string? _checkoutKey;
 
     protected override async Task OnInitializedAsync()
     {
@@ -184,6 +186,21 @@
             _error = result.Error;
             await LoadAvailabilityAsync();
         }
+    }
+
+    // One key per checkout attempt. A double click or a retry after a timeout sends the same key,
+    // so the server returns the existing order instead of creating a second one.
+    private async Task Checkout()
+    {
+        _busy = true;
+        _checkoutKey ??= Guid.NewGuid().ToString();
+        var result = await Api.PlaceOrderAsync(_hold!.Id, _checkoutKey);
+        _busy = false;
+
+        if (result.IsSuccess)
+            Navigation.NavigateTo($"orders/{result.Value!.Id}");
+        else
+            _error = result.Error;
     }
 
     private async Task ReleaseHold()

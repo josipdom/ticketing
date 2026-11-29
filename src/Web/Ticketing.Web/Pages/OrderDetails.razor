@@ -1,0 +1,123 @@
+@page "/orders/{OrderId:guid}"
+@attribute [Authorize]
+@implements IDisposable
+@inject TicketingApi Api
+
+<PageTitle>Your order</PageTitle>
+
+@if (_order is null)
+{
+    <p>Loading...</p>
+    return;
+}
+
+<h1>Your order</h1>
+
+<div class="booking-layout">
+    <section class="panel">
+        <table class="table">
+            <thead><tr><th>Seat</th><th class="text-end">Price</th></tr></thead>
+            <tbody>
+                @foreach (var line in _order.Lines)
+                {
+                    <tr><td>@line.SeatId</td><td class="text-end">@line.Price.ToString("0.00") @_order.Currency</td></tr>
+                }
+            </tbody>
+            <tfoot><tr><th>Total</th><th class="text-end">@_order.Total.ToString("0.00") @_order.Currency</th></tr></tfoot>
+        </table>
+    </section>
+
+    <aside class="panel">
+        <p class="text-muted mb-1">Status</p>
+        <h4 class="status-@_order.Status.ToLowerInvariant()">@StatusText()</h4>
+
+        @switch (_order.Status)
+        {
+            case "PendingPayment" when _payment is null:
+                <p>Preparing payment...</p>
+                break;
+
+            case "PendingPayment":
+                <p class="countdown">Pay within @Remaining()</p>
+                <p class="small text-muted">Simulated payment. In production this is the Stripe payment form.</p>
+                <button class="btn btn-primary w-100 mb-2" disabled="@_busy" @onclick="@(() => Pay("pm_card_visa"))">Pay with test card</button>
+                <button class="btn btn-outline-secondary w-100" disabled="@_busy" @onclick="@(() => Pay("pm_card_chargeDeclined"))">Pay with a card that is declined</button>
+                break;
+
+            case "Confirmed":
+                <p>Payment received. Your tickets are ready.</p>
+                <a class="btn btn-primary w-100" href="tickets">Show my tickets</a>
+                break;
+
+            case "Cancelled":
+                <p>@_order.CancellationReason</p>
+                <a class="btn btn-outline-primary w-100" href="events/@_order.EventId">Pick seats again</a>
+                break;
+
+            default:
+                <p>The order was cancelled after the payment arrived, so the money is being returned.</p>
+                break;
+        }
+
+        @if (_error is not null)
+        {
+            <div class="alert alert-warning mt-3">@_error</div>
+        }
+    </aside>
+</div>
+
+@code {
+    [Parameter] public Guid OrderId { get; set; }
+
+    private Order? _order;
+    private Payment? _payment;
+    private Timer? _poll;
+    private bool _busy;
+    private string? _error;
+
+    // The saga runs asynchronously across services, so the page polls the order until it settles.
+    // Polling every second is enough for one user watching one order.
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync();
+        _poll = new Timer(_ => InvokeAsync(RefreshAsync), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    private async Task RefreshAsync()
+    {
+        _order = await Api.GetOrderAsync(OrderId);
+        if (_order?.Status == "PendingPayment" && _payment is null)
+            _payment = await Api.GetPaymentForOrderAsync(OrderId);
+
+        if (_order?.Status is "Confirmed" or "Cancelled" or "Refunded")
+            _poll?.Change(Timeout.Infinite, Timeout.Infinite);
+
+        StateHasChanged();
+    }
+
+    private async Task Pay(string paymentMethod)
+    {
+        _busy = true;
+        var result = await Api.ConfirmPaymentAsync(_payment!.Id, paymentMethod);
+        _error = result.IsSuccess && result.Value!.Status == "Failed" ? result.Value.FailureReason : result.Error;
+        _busy = false;
+    }
+
+    private string StatusText() => _order!.Status switch
+    {
+        "PendingPayment" => "Waiting for payment",
+        "Confirmed" => "Confirmed",
+        "Cancelled" => "Cancelled",
+        "Refunding" => "Refund in progress",
+        "Refunded" => "Refunded",
+        var other => other
+    };
+
+    private string Remaining()
+    {
+        var left = _order!.PaymentDeadline - DateTimeOffset.UtcNow;
+        return left <= TimeSpan.Zero ? "0:00" : $"{(int)left.TotalMinutes}:{left.Seconds:00}";
+    }
+
+    public void Dispose() => _poll?.Dispose();
+}
