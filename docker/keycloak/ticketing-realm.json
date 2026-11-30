@@ -3,6 +3,9 @@
   "enabled": true,
   "sslRequired": "none",
   "registrationAllowed": true,
+  "displayName": "Ticketing",
+  "displayNameHtml": "Ticketing<span class=\"tagline\">An evening worth remembering</span>",
+  "loginTheme": "ticketing",
   "accessTokenLifespan": 900,
   "roles": {
     "realm": [

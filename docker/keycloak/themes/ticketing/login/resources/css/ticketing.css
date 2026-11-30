@@ -1,0 +1,141 @@
+:root {
+    --ticketing-bg: #0b0d17;
+    --ticketing-surface: #151829;
+    --ticketing-text: #ece7dc;
+    --ticketing-muted: #9b9cb3;
+    --ticketing-gold: #e9b45a;
+    --ticketing-gold-strong: #f3c677;
+    --ticketing-line: rgba(255, 255, 255, 0.12);
+
+    --pf-v5-global--BackgroundColor--100: var(--ticketing-surface);
+    --pf-v5-global--BackgroundColor--200: var(--ticketing-bg);
+    --pf-v5-global--Color--100: var(--ticketing-text);
+    --pf-v5-global--Color--200: var(--ticketing-muted);
+    --pf-v5-global--BorderColor--100: var(--ticketing-line);
+    --pf-v5-global--BorderColor--200: rgba(255, 255, 255, 0.2);
+    --pf-v5-global--active-color--100: var(--ticketing-gold);
+    --pf-v5-global--primary-color--100: var(--ticketing-gold);
+    --pf-v5-global--primary-color--200: var(--ticketing-gold-strong);
+    --pf-v5-global--link--Color: var(--ticketing-gold);
+    --pf-v5-global--link--Color--hover: var(--ticketing-gold-strong);
+    --pf-v5-global--FontFamily--text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --pf-v5-global--FontFamily--heading: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --keycloak-card-top-color: var(--ticketing-gold);
+}
+
+.login-pf body {
+    background:
+        radial-gradient(900px 420px at 50% -180px, rgba(233, 180, 90, 0.2), transparent 65%),
+        radial-gradient(700px 380px at 90% -120px, rgba(122, 108, 230, 0.18), transparent 65%),
+        var(--ticketing-bg);
+    background-attachment: fixed;
+}
+
+#kc-header-wrapper {
+    color: var(--ticketing-text) !important;
+    font-family: var(--pf-v5-global--FontFamily--heading);
+    font-size: 2.25rem;
+    letter-spacing: 0.02em;
+    text-transform: none;
+}
+
+#kc-header-wrapper .tagline {
+    display: block;
+    margin-top: 0.5rem;
+    color: var(--ticketing-gold);
+    font-family: var(--pf-v5-global--FontFamily--text);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+
+.pf-v5-c-login__main {
+    border: 1px solid var(--ticketing-line);
+    border-radius: 14px;
+    background: var(--ticketing-surface);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+}
+
+.pf-v5-c-login__main-header {
+    border-top-width: 3px;
+}
+
+div.pf-v5-c-login__main-header {
+    grid-template-columns: 1fr;
+}
+
+#kc-page-title {
+    color: var(--ticketing-text);
+    font-family: var(--pf-v5-global--FontFamily--heading);
+}
+
+.pf-v5-c-form-control {
+    --pf-v5-c-form-control--BackgroundColor: #0f1220;
+    --pf-v5-c-form-control--Color: var(--ticketing-text);
+    --pf-v5-c-form-control--before--BorderColor: var(--ticketing-line);
+    --pf-v5-c-form-control--after--BorderColor: rgba(255, 255, 255, 0.2);
+    --pf-v5-c-form-control--hover--after--BorderColor: var(--ticketing-gold);
+    --pf-v5-c-form-control--focus--after--BorderColor: var(--ticketing-gold);
+    --pf-v5-c-form-control--hover--after--BorderBottomColor: var(--ticketing-gold);
+    --pf-v5-c-form-control--focus--after--BorderBottomColor: var(--ticketing-gold);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.pf-v5-c-button {
+    border-radius: 999px;
+}
+
+.pf-v5-c-button.pf-m-primary {
+    --pf-v5-c-button--m-primary--BackgroundColor: var(--ticketing-gold);
+    --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--ticketing-gold-strong);
+    --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--ticketing-gold-strong);
+    --pf-v5-c-button--m-primary--active--BackgroundColor: var(--ticketing-gold-strong);
+    --pf-v5-c-button--m-primary--Color: #1a1408;
+    --pf-v5-c-button--m-primary--hover--Color: #1a1408;
+    --pf-v5-c-button--m-primary--focus--Color: #1a1408;
+    --pf-v5-c-button--m-primary--active--Color: #1a1408;
+    font-weight: 600;
+    box-shadow: 0 6px 24px rgba(233, 180, 90, 0.25);
+}
+
+.pf-v5-c-button.pf-m-control,
+.pf-v5-c-button.pf-m-secondary {
+    --pf-v5-c-button--m-control--BackgroundColor: #0f1220;
+    --pf-v5-c-button--m-control--Color: var(--ticketing-muted);
+}
+
+.pf-v5-c-check__label,
+.pf-v5-c-form__label-text,
+.pf-v5-c-login__main-footer-band {
+    color: var(--ticketing-muted);
+}
+
+.pf-v5-c-login__main-footer-band {
+    border-top: 1px solid var(--ticketing-line);
+    background: transparent;
+}
+
+.pf-v5-c-form-control::before {
+    border-color: var(--ticketing-line);
+}
+
+.pf-v5-c-form-control::after {
+    border-bottom-color: rgba(255, 255, 255, 0.25);
+}
+
+.pf-v5-c-form-control:hover::after,
+.pf-v5-c-form-control:focus-within::after {
+    border-bottom-color: var(--ticketing-gold);
+}
+
+.subtitle,
+.pf-v5-c-helper-text__item-text {
+    color: var(--ticketing-muted);
+}
+
+.pf-v5-c-button.pf-m-control::after {
+    border-color: var(--ticketing-line);
+}
