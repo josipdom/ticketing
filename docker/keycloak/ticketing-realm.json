@@ -85,6 +85,7 @@
   ],
   "users": [
     {
+      "id": "a2030885-756f-4144-a2fe-9a7b0683c957",
       "username": "alice",
       "email": "alice@example.test",
       "firstName": "Alice",
@@ -95,6 +96,7 @@
       "realmRoles": [ "customer" ]
     },
     {
+      "id": "49fa2b38-15c6-4e86-8242-a1c765918ac8",
       "username": "bob",
       "email": "bob@example.test",
       "firstName": "Bob",
@@ -105,6 +107,7 @@
       "realmRoles": [ "customer" ]
     },
     {
+      "id": "3e04d173-6f9c-41a1-aaab-75b213db6f9d",
       "username": "olivia",
       "email": "olivia@example.test",
       "firstName": "Olivia",
