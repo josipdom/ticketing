@@ -16,7 +16,7 @@ not be lost or applied twice, and services that scale horizontally.
 
 .NET 10, ASP.NET Core, EF Core, PostgreSQL, RabbitMQ (outbox and inbox), Redis, SignalR,
 Blazor WebAssembly, YARP, Keycloak (OpenID Connect), FluentValidation, Serilog, xUnit,
-NSubstitute, Testcontainers, QRCoder, Docker, GitHub Actions.
+NSubstitute, Testcontainers, HotChocolate (GraphQL), QRCoder, Docker, GitHub Actions.
 
 ## Run it
 
@@ -31,6 +31,7 @@ The first start takes a minute (Keycloak and the images). Demo data is created a
 | What | URL |
 |---|---|
 | Web app | http://localhost:5000 |
+| Catalog GraphQL (Nitro UI) | http://localhost:5101/graphql |
 | Catalog API (Swagger) | http://localhost:5101/swagger |
 | Booking API (Swagger) | http://localhost:5102/swagger |
 | Payments API (Swagger) | http://localhost:5103/swagger |
@@ -83,6 +84,12 @@ Paste it into Swagger (Authorize button) or use it in a request:
 ```powershell
 $eventId = (Invoke-RestMethod http://localhost:5000/api/catalog/events)[0].id
 Invoke-RestMethod -Method Post http://localhost:5000/api/booking/holds -ContentType 'application/json' -Headers @{ Authorization = "Bearer $token" } -Body (@{ eventId = $eventId; seatIds = @('A-1-1', 'A-1-2') } | ConvertTo-Json)
+```
+
+Query the catalog with GraphQL (no token needed, only published events are visible):
+
+```powershell
+Invoke-RestMethod -Method Post http://localhost:5000/api/catalog/graphql -ContentType 'application/json' -Body '{"query":"{ events { name startsAt priceFrom venue { name city } } }"}' | ConvertTo-Json -Depth 5
 ```
 
 ## Run from Visual Studio

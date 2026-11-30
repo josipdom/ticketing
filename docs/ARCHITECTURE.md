@@ -59,7 +59,7 @@ The hard problems are business problems, not technical ones:
 | Notifications (email) | Designed (phase 2b) |
 | Fiscalization | Designed (phase 2b) |
 | Virtual waiting room | Designed (phase 3) |
-| GraphQL read API for the catalog | Designed (phase 3) |
+| GraphQL read API for the catalog (HotChocolate) | Built |
 | AWS deployment with Terraform | Designed (phase 4) |
 | OpenTelemetry tracing, dashboards, load tests | Designed (phase 5) |
 
@@ -113,6 +113,7 @@ Main technology choices:
 | Identity | Keycloak (OpenID Connect) | Real login, roles, token signing keys, no custom password code |
 | Gateway | YARP | A .NET library, configured in JSON, supports WebSockets |
 | Frontend | Blazor WebAssembly | Same language and tooling as the backend |
+| Catalog read API | GraphQL (HotChocolate) | Clients pick the fields they need; one request for events with venues |
 
 ## 4. Services and their responsibilities
 
@@ -148,7 +149,8 @@ The contract between teams is the integration events in `Ticketing.Contracts` an
 
 Two styles, each for a clear reason:
 
-- **Synchronous HTTP** only from the client through the gateway to one service.
+- **Synchronous HTTP** only from the client through the gateway to one service:
+  REST for commands and the hot booking path, GraphQL for browsing the catalog.
   A request never waits on a chain of services.
 - **Asynchronous events** between services through RabbitMQ.
   A service publishes a fact ("event published", "payment succeeded"); others react.
@@ -659,3 +661,4 @@ flowchart LR
 | Contracts | Shared contracts project | Duplicate DTOs per service | One monorepo, additive changes only | [0010](adr/0010-shared-contracts-project.md) |
 | Payment provider | Simulated, behind an interface | Stripe test mode now | Runs with `docker compose up`, no account or webhook tunnel | [0011](adr/0011-simulated-payment-provider.md) |
 | QR codes | HMAC-signed ticket ID | Random token only, asymmetric signature | Fakes rejected offline, one key, simple | [0012](adr/0012-signed-qr-codes.md) |
+| Catalog reads | GraphQL next to REST, read-only | REST only, GraphQL for everything | Flexible reads for many client types; writes stay simple and explicit | [0013](adr/0013-graphql-for-catalog-reads.md) |

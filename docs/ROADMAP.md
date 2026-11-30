@@ -32,7 +32,7 @@ Each phase ends with something that can be shown in a demo.
 ## Phase 3: High demand and venue day
 - [ ] Virtual waiting room (Redis sorted set, admission tokens)
 - [ ] Check-in PWA: scan QR, first scan wins
-- [ ] GraphQL (HotChocolate) read API for catalog search
+- [x] GraphQL (HotChocolate) read API for the catalog, with a DataLoader for venues
 - [ ] Organizer pages: create venue and event, live sales counter
 
 ## Phase 4: Cloud
