@@ -3,30 +3,45 @@
 
 <PageTitle>Upcoming events</PageTitle>
 
-<h1 class="mb-4">Upcoming events</h1>
+<section class="hero">
+    <div class="eyebrow">Concerts, theatre and shows</div>
+    <h1>An evening worth remembering</h1>
+    <p>Pick your seats on the live map, hold them for ten minutes and get your tickets in seconds.</p>
+</section>
 
 @if (_events is null)
 {
-    <p>Loading...</p>
+    <p class="empty-state">Loading events...</p>
 }
 else if (_events.Count == 0)
 {
-    <p>No events yet. The demo data appears a few seconds after the services start.</p>
+    <div class="empty-state">
+        <h2>No events yet</h2>
+        <p>The demo data appears a few seconds after the services start.</p>
+    </div>
 }
 else
 {
-    <div class="row g-3">
+    <div class="row g-4">
         @foreach (var e in _events)
         {
-            <div class="col-md-4">
+            var startsAt = e.StartsAt.LocalDateTime;
+            <div class="col-lg-6">
                 <a class="event-card" href="events/@e.Id">
-                    <div class="event-date">@e.StartsAt.LocalDateTime.ToString("ddd, d MMM yyyy HH:mm")</div>
-                    <h2>@e.Name</h2>
-                    <div class="text-muted">@e.VenueName, @e.City</div>
-                    @if (e.PriceFrom is { } price)
-                    {
-                        <div class="mt-2">from <strong>@price.ToString("0.00") EUR</strong></div>
-                    }
+                    <div class="date-stub">
+                        <span class="weekday">@startsAt.ToString("ddd")</span>
+                        <span class="day">@startsAt.Day</span>
+                        <span class="month">@startsAt.ToString("MMM")</span>
+                    </div>
+                    <div class="event-body">
+                        <div class="eyebrow">@startsAt.ToString("HH:mm")</div>
+                        <h2>@e.Name</h2>
+                        <div class="event-meta">@e.VenueName, @e.City</div>
+                        @if (e.PriceFrom is { } price)
+                        {
+                            <div class="price-from">from <strong>@price.ToString("0.00") EUR</strong></div>
+                        }
+                    </div>
                 </a>
             </div>
         }

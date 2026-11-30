@@ -9,12 +9,15 @@
 
 @if (_seatMap is null)
 {
-    <p>Loading...</p>
+    <p class="empty-state">Loading seats...</p>
     return;
 }
 
-<h1>@_seatMap.EventName</h1>
-<p class="text-muted">@_seatMap.VenueName, @_seatMap.StartsAt.LocalDateTime.ToString("dddd, d MMMM yyyy HH:mm")</p>
+<div class="event-header">
+    <div class="eyebrow">@_seatMap.StartsAt.LocalDateTime.ToString("dddd, d MMMM yyyy · HH:mm")</div>
+    <h1>@_seatMap.EventName</h1>
+    <div class="text-muted">@_seatMap.VenueName</div>
+</div>
 
 <div class="booking-layout">
     <section class="seat-map">
@@ -71,7 +74,7 @@
             <div class="alert alert-warning mt-3">@_error</div>
         }
 
-        <p class="small text-muted mt-3">Live: @(_hub?.State.ToString() ?? "connecting")</p>
+        <p class="live">Live seat map: @(_hub?.State.ToString() ?? "connecting")</p>
     </aside>
 </div>
 

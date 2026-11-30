@@ -4,28 +4,39 @@
 
 <PageTitle>My tickets</PageTitle>
 
-<h1 class="mb-4">My tickets</h1>
+<div class="event-header">
+    <div class="eyebrow">Your evening</div>
+    <h1>My tickets</h1>
+</div>
 
 @if (_tickets is null)
 {
-    <p>Loading...</p>
+    <p class="empty-state">Loading tickets...</p>
 }
 else if (_tickets.Count == 0)
 {
-    <p>No tickets yet. Tickets appear a moment after the payment is confirmed.</p>
+    <div class="empty-state">
+        <h2>No tickets yet</h2>
+        <p>Tickets appear a moment after the payment is confirmed.</p>
+        <a class="btn btn-primary mt-2" href="">Browse events</a>
+    </div>
 }
 else
 {
-    <div class="row g-3">
+    <div class="row g-4">
         @foreach (var ticket in _tickets)
         {
-            <div class="col-md-4">
+            <div class="col-md-6 col-lg-4">
                 <div class="ticket">
-                    <div class="event-date">@ticket.StartsAt.LocalDateTime.ToString("ddd, d MMM yyyy HH:mm")</div>
-                    <h2>@ticket.EventName</h2>
-                    <div>Seat <strong>@ticket.SeatId</strong></div>
-                    <img src="@ticket.QrCodeDataUri" alt="QR code for seat @ticket.SeatId" />
-                    <div class="small text-muted">@ticket.Price.ToString("0.00") EUR</div>
+                    <div class="ticket-head">
+                        <div class="eyebrow">@ticket.StartsAt.LocalDateTime.ToString("ddd, d MMM yyyy · HH:mm")</div>
+                        <h2>@ticket.EventName</h2>
+                        <div class="ticket-seat">Seat <strong>@ticket.SeatId</strong></div>
+                    </div>
+                    <div class="ticket-stub">
+                        <img src="@ticket.QrCodeDataUri" alt="QR code for seat @ticket.SeatId" />
+                        <div class="small text-muted">@ticket.Price.ToString("0.00") EUR · show at the entrance</div>
+                    </div>
                 </div>
             </div>
         }
