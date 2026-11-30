@@ -1,9 +1,9 @@
-﻿# ADR 0009: Purchase as an orchestrated saga (designed)
+﻿# ADR 0009: Purchase as an orchestrated saga
 
-Status: Proposed
+Status: Accepted
 
 ## Context
-A purchase involves Booking (seats), Payments (money) and Ticketing (tickets). There is no shared
+A purchase involves Booking (seats), Payments (money) and Tickets (tickets). There is no shared
 transaction across services. Payment can succeed after the hold has expired.
 
 ## Decision
@@ -19,4 +19,4 @@ Each failure has a compensation: an expired hold after a successful payment trig
 
 ## Consequences
 - One place answers "what happened to order X".
-- Booking depends on events from Payments and Ticketing; their contracts must stay stable.
+- Booking depends on events from Payments and Tickets; their contracts must stay stable.

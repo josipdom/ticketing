@@ -51,11 +51,13 @@ The hard problems are business problems, not technical ones:
 | Health checks, correlation ID, structured logging, rate limiting | Built |
 | Docker compose, CI (build, test, images) | Built |
 | Unit and integration tests (Testcontainers) | Built |
-| Orders and purchase saga | Designed (phase 2) |
-| Payments (Stripe test mode) | Designed (phase 2) |
-| Ticketing: QR tickets, PDF, check-in | Designed (phase 2-3) |
-| Notifications (email) | Designed (phase 2) |
-| Fiscalization | Designed (phase 2) |
+| Orders, purchase saga, `Idempotency-Key`, refund on late payment | Built |
+| Payments service with a simulated provider (Stripe test card names) | Built |
+| Tickets service: issue tickets, signed QR codes, "My tickets" page | Built |
+| Real Stripe (Payment Element, webhooks) | Designed (phase 2b) |
+| Ticket PDF, check-in | Designed (phase 2b-3) |
+| Notifications (email) | Designed (phase 2b) |
+| Fiscalization | Designed (phase 2b) |
 | Virtual waiting room | Designed (phase 3) |
 | GraphQL read API for the catalog | Designed (phase 3) |
 | AWS deployment with Terraform | Designed (phase 4) |
@@ -78,21 +80,23 @@ flowchart LR
 
     Gateway --> Catalog[Catalog service]
     Gateway --> Booking[Booking service]
-    Gateway -.-> Payments[Payments service]
-    Gateway -.-> Ticketing[Ticketing service]
+    Gateway --> Payments[Payments service]
+    Gateway --> Tickets[Tickets service]
 
     Catalog --> CatalogDb[(PostgreSQL: catalog)]
     Booking --> BookingDb[(PostgreSQL: booking)]
     Booking --> Redis[(Redis)]
+    Payments --> PaymentsDb[(PostgreSQL: payments)]
+    Tickets --> TicketsDb[(PostgreSQL: tickets)]
 
     Catalog <--> Rabbit{{RabbitMQ}}
     Booking <--> Rabbit
-    Payments -.-> Rabbit
-    Ticketing -.-> Rabbit
+    Payments <--> Rabbit
+    Tickets <--> Rabbit
     Notifications[Notifications worker] -.-> Rabbit
 
-    Payments -.-> Stripe[Stripe]
-    Ticketing -.-> Fiscal[Tax Administration - fiscalization]
+    Payments -.-> Stripe[Stripe - simulated today]
+    Tickets -.-> Fiscal[Tax Administration - fiscalization]
     Notifications -.-> Email[Email provider]
 ```
 
@@ -118,8 +122,8 @@ Each service owns one part of the business (a bounded context) and its own data.
 |---|---|---|
 | **Catalog** | Venues, seat layouts, events, prices, publishing | Whether a seat is free |
 | **Booking** | Seat availability, holds, orders, the purchase saga | Card payments, tickets |
-| **Payments** | Payment intents, Stripe webhooks, refunds | What was bought |
-| **Ticketing** | Tickets, QR codes, check-in, fiscalization of receipts | Prices, seats |
+| **Payments** | Payments, the payment provider integration, refunds | What was bought |
+| **Tickets** | Tickets, QR codes, check-in, fiscalization of receipts | Prices, seats |
 | **Notifications** | Sending emails | Any business decision |
 | **Gateway** | Routing, hosting the web app | Any business logic |
 
@@ -127,16 +131,16 @@ Why these boundaries:
 
 - **Catalog vs Booking.** The catalog changes rarely and is read a lot. Seat availability changes
   every second under heavy contention. They scale differently and have different consistency needs.
-- **Payments is separate** so that payment data and the Stripe integration live in one small,
+- **Payments is separate** so that payment data and the provider integration live in one small,
   well-protected place.
-- **Ticketing is separate** because a ticket lives long after the purchase (check-in, transfer, refund).
+- **Tickets is separate** because a ticket lives long after the purchase (check-in, transfer, refund).
 
 Team ownership (for two teams):
 
 | Team | Services |
 |---|---|
 | Team "Discovery" | Catalog, Gateway, Web app |
-| Team "Checkout" | Booking, Payments, Ticketing, Notifications |
+| Team "Checkout" | Booking, Payments, Tickets, Notifications |
 
 The contract between teams is the integration events in `Ticketing.Contracts` and the public HTTP APIs.
 
@@ -234,51 +238,76 @@ A background job runs every 5 seconds on every instance:
 `SKIP LOCKED` means instances share the work without processing the same hold twice.
 If the user tries to hold again before the job ran, the application expires the old hold itself.
 
-### 6.3 Purchase saga (designed)
+### 6.3 Purchase saga (built)
 
 The purchase spans three services. A distributed transaction is not an option, so it is a
-**saga**: a sequence of local transactions with a compensating action for each failure.
-Booking **orchestrates** it and stores the saga state in its database.
+**saga**: a sequence of local transactions, each one writing the next event to the outbox,
+with a compensating action for each failure. Booking **orchestrates** it and stores the saga
+state in the `Order`.
 
 ```mermaid
 sequenceDiagram
     actor U as Customer
     participant B as Booking (orchestrator)
     participant P as Payments
-    participant S as Stripe
-    participant T as Ticketing
-    participant N as Notifications
+    participant T as Tickets
 
     U->>B: POST /orders (holdId, Idempotency-Key)
-    B->>B: Order = PendingPayment, extend hold to 15 min
-    B-->>P: OrderCreated (outbox)
-    P->>S: create PaymentIntent (idempotency key = orderId)
-    P-->>U: client secret, user pays in the browser
-    S->>P: webhook payment_intent.succeeded (signature checked)
-    P-->>B: PaymentSucceeded
-    alt hold still active
-        B->>B: seats Sold, Order = Confirmed
-        B-->>T: OrderConfirmed
-        T->>T: issue tickets, sign QR codes, store PDF in S3
-        T-->>N: TicketsIssued
-        N->>U: email with tickets
-        T->>T: fiscalize receipt (async, retried)
-    else hold expired, seats may be gone
-        B->>B: Order = Cancelled
-        B-->>P: RefundRequested
-        P->>S: refund
-        P-->>N: PaymentRefunded
+    B->>B: hold = Ordered, Order = PendingPayment (10 min to pay)
+    B-->>P: OrderPlaced
+    P->>P: Payment = Pending
+    U->>P: POST /payments/{id}/confirm (test card)
+    P->>P: charge through the provider (idempotency key = payment ID)
+    alt card accepted
+        P-->>B: PaymentSucceeded
+        alt order still pending
+            B->>B: seats Sold, Order = Confirmed
+            B-->>T: OrderConfirmed
+            T->>T: issue tickets, sign QR codes
+            T-->>B: TicketsIssued (for notifications later)
+        else order already cancelled (paid too late)
+            B->>B: Order = Refunding
+            B-->>P: RefundRequested
+            P->>P: refund, Payment = Refunded
+            P-->>B: PaymentRefunded
+            B->>B: Order = Refunded
+        end
+    else card declined
+        P-->>B: PaymentFailed
+        B->>B: Order = Cancelled, seats Available
     end
 ```
+
+The web app polls the order every second while it waits; the events between services are
+asynchronous, so the page shows "processing" for a moment after the click.
+
+What happens when the customer does not pay in time:
+
+1. The expiry job (the same one that expires holds) finds orders past `PaymentDeadline` with
+   `FOR UPDATE SKIP LOCKED`, cancels them, releases the seats and writes `OrderCancelled`.
+2. Payments reacts to `OrderCancelled` by cancelling the pending payment, so a later "Pay" click
+   is refused.
+3. If the money was already on its way (the charge succeeded a moment before the cancel arrived),
+   Booking receives `PaymentSucceeded` for a cancelled order and starts the **compensation**:
+   `RefundRequested`. The seats are never sold twice.
+
+Idempotency on every step:
+
+| Duplicate | What stops it |
+|---|---|
+| User clicks "Continue to payment" twice, or the browser retries | `Idempotency-Key` header, unique index on `(UserId, IdempotencyKey)`; the second call returns the first order with 200 |
+| The same event is delivered twice | Inbox table, and every state change checks the current state first |
+| A charge is retried | The provider gets an idempotency key (Stripe supports the same header) |
+| Tickets issued twice | Unique index on `(OrderId, SeatId)` in the tickets database |
 
 Order states:
 
 ```mermaid
 stateDiagram-v2
     [*] --> PendingPayment
-    PendingPayment --> Confirmed: PaymentSucceeded and hold active
-    PendingPayment --> Cancelled: PaymentFailed or timeout
-    PendingPayment --> Refunding: PaymentSucceeded but hold expired
+    PendingPayment --> Confirmed: PaymentSucceeded
+    PendingPayment --> Cancelled: PaymentFailed or payment deadline passed
+    Cancelled --> Refunding: PaymentSucceeded arrives late
     Refunding --> Refunded: PaymentRefunded
     Confirmed --> [*]
     Cancelled --> [*]
@@ -289,10 +318,20 @@ Why orchestration and not choreography: the whole flow is visible in one place, 
 queryable ("where is order X?"), and timeouts are handled by one owner.
 See [ADR 0009](adr/0009-purchase-saga-orchestration.md).
 
-### 6.4 Check-in (designed)
+The payment provider is simulated: it accepts Stripe's test card names (`pm_card_visa` succeeds,
+`pm_card_chargeDeclined` is declined) behind an `IPaymentProvider` interface.
+See [ADR 0011](adr/0011-simulated-payment-provider.md).
 
-- The QR code holds a ticket ID and a signature (HMAC or asymmetric). The scanner can reject
-  fakes even before calling the server.
+### 6.4 Tickets and check-in
+
+Built:
+
+- The QR code holds `<ticket id>.<HMAC-SHA256 signature>`. A forged or edited code is rejected
+  without a database lookup; the signature is compared in constant time.
+  See [ADR 0012](adr/0012-signed-qr-codes.md).
+
+Designed:
+
 - Check-in is `UPDATE tickets SET UsedAt = now WHERE Id = @id AND UsedAt IS NULL`.
   The same pattern as seat holds: the first scan wins, a second scan gets "already used".
 
@@ -338,11 +377,31 @@ classDiagram
         Create(userId, event, seatIds, now, duration)$ Hold
         Release()
         Expire(now)
+        MarkOrdered(now)
+    }
+    class Order {
+        Guid Id
+        string UserId
+        Guid HoldId
+        string IdempotencyKey
+        List~OrderLine~ Lines
+        decimal Total
+        OrderStatus Status
+        DateTimeOffset PaymentDeadline
+        Place(hold, lines, key, now, window)$ Order
+        ApplyPaymentSucceeded(paymentId) PaymentOutcome
+        ApplyPaymentFailed(reason) bool
+        ApplyRefunded()
+        Expire(now)
     }
     BookableEvent "1" --> "*" EventSeat
     BookableEvent "1" --> "*" Hold
     Hold "1" ..> "1..8" EventSeat : claims
+    Order "1" --> "1" Hold : created from
 ```
+
+`ApplyPaymentSucceeded` returns what the orchestrator must do next (`Confirmed`, `RefundRequired`
+or `AlreadyHandled`), so the decision stays in the domain and the service only acts on it.
 
 Rules inside `Hold`: 1 to 8 seats, no duplicates, the event has not started, only an active hold
 can be released or expired. Rules enforced by the database: a seat is claimed by at most one hold,
@@ -356,7 +415,7 @@ stateDiagram-v2
         [*] --> Available
         Available --> Held: hold created
         Held --> Available: released or expired
-        Held --> Sold: order confirmed (phase 2)
+        Held --> Sold: order confirmed
     }
 ```
 
@@ -366,7 +425,7 @@ stateDiagram-v2
         [*] --> Active
         Active --> Released: user releases
         Active --> Expired: time is up
-        Active --> Converted: order created (phase 2)
+        Active --> Ordered: order placed
     }
 ```
 
@@ -377,8 +436,8 @@ section and is either Draft or Published. Seat IDs are `Section-Row-Number`, for
 
 ## 8. Data
 
-- **Database per service.** Catalog and Booking each have their own database. Locally they share
-  one PostgreSQL server to save memory; in production they can be separate instances.
+- **Database per service.** Catalog, Booking, Payments and Tickets each have their own database.
+  Locally they share one PostgreSQL server to save memory; in production they can be separate instances.
   No service reads another service's tables.
 - Booking keeps its **own copy** of event data (name, start time, seats, prices), built from
   `EventPublished`. This is deliberate duplication so Booking works when Catalog is down.
@@ -389,6 +448,7 @@ erDiagram
     Events ||--o{ Seats : has
     Events ||--o{ Holds : has
     Holds ||--o{ Seats : "claims (HoldId)"
+    Holds ||--o| Orders : "becomes"
     Events {
         uuid Id PK
         text Name
@@ -409,6 +469,17 @@ erDiagram
         text_array SeatIds
         timestamptz ExpiresAt
         text Status
+        xid xmin "concurrency token"
+    }
+    Orders {
+        uuid Id PK
+        text UserId
+        uuid HoldId FK
+        text IdempotencyKey "unique with UserId"
+        jsonb Lines
+        numeric Total
+        text Status
+        timestamptz PaymentDeadline
         xid xmin "concurrency token"
     }
     OutboxMessages {
@@ -438,6 +509,8 @@ This is the core of the system.
 | Two holds for the same user and event | Partial unique index on `(EventId, UserId) WHERE Status = 'Active'` |
 | User releases while the job expires | `xmin` row version on the hold, the second writer gets 409 |
 | Several instances run the expiry job or outbox | `FOR UPDATE SKIP LOCKED` |
+| Payment event and order expiry at the same moment | `xmin` on the order; the loser retries from the queue and sees the new state |
+| Same order placed twice | Unique index on `(UserId, IdempotencyKey)`; the loser returns the winner's order |
 | Duplicate message | Inbox table, checked in the handler's transaction |
 | Live update lost (network, crash) | The database is the source of truth; clients reload on reconnect |
 
@@ -462,8 +535,11 @@ one seat against a real PostgreSQL and checks that exactly one succeeds.
 - **Prices never come from the client.** Booking uses its own copy of the published prices.
 - **Rate limiting** per user on hold creation (per instance). Global limits and bot protection
   belong at the edge (gateway, WAF) and in the waiting room.
-- **Payments** (designed): card data never touches our servers (Stripe Elements). Webhooks are
-  verified with Stripe's signature and handled idempotently.
+- **Payments**: today the client sends only a payment method name to the simulated provider.
+  With Stripe (designed) card data never touches our servers (Payment Element in the browser),
+  and webhooks are verified with Stripe's signature and handled idempotently.
+- **Tickets**: QR codes are signed with HMAC-SHA256. The key comes from configuration (a local
+  value in `appsettings.Development.json`, a secret store in production).
 - **Secrets**: local values are in compose and the realm file for convenience only. In AWS they
   come from Secrets Manager; tokens and keys are never in the repository.
 - **Transport**: HTTPS at the load balancer in production; services talk inside a private network.
@@ -513,7 +589,8 @@ Designed:
 
 ### Local (built)
 
-`docker compose up` starts PostgreSQL, Redis, RabbitMQ, Keycloak, Catalog, Booking and the gateway.
+`docker compose up` starts PostgreSQL, Redis, RabbitMQ, Keycloak, Catalog, Booking, Payments,
+Tickets and the gateway.
 Demo data (a venue and events) is created on first start.
 
 ### AWS (designed)
@@ -535,7 +612,7 @@ flowchart TB
         end
     end
     KC[Keycloak on ECS or a managed IdP] --- GW
-    TK[Ticketing] -.-> S3[(S3 - ticket PDFs)]
+    TK[Tickets] -.-> S3[(S3 - ticket PDFs)]
     NT[Notifications] -.-> SES[SES - email]
     ALL[All services] -.-> CW[CloudWatch logs and metrics]
 ```
@@ -580,3 +657,5 @@ flowchart LR
 | Frontend hosting | Blazor WASM served by the gateway | Separate static site + CORS | One origin, no CORS, simple local setup | [0008](adr/0008-blazor-hosted-by-gateway.md) |
 | Purchase flow | Orchestrated saga | Choreography | Visible state, one owner of timeouts | [0009](adr/0009-purchase-saga-orchestration.md) |
 | Contracts | Shared contracts project | Duplicate DTOs per service | One monorepo, additive changes only | [0010](adr/0010-shared-contracts-project.md) |
+| Payment provider | Simulated, behind an interface | Stripe test mode now | Runs with `docker compose up`, no account or webhook tunnel | [0011](adr/0011-simulated-payment-provider.md) |
+| QR codes | HMAC-signed ticket ID | Random token only, asymmetric signature | Fakes rejected offline, one key, simple | [0012](adr/0012-signed-qr-codes.md) |

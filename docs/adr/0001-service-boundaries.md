@@ -9,7 +9,7 @@ path during an on-sale; the catalog is mostly read.
 
 ## Decision
 Split by business area (bounded context) into a small number of services: Catalog, Booking,
-Payments, Ticketing, Notifications, plus a gateway. Each service owns its data. Start with Catalog
+Payments, Tickets, Notifications, plus a gateway. Each service owns its data. Start with Catalog
 and Booking; add the others when their phase begins.
 
 ## Alternatives

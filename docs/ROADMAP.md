@@ -14,13 +14,20 @@ Each phase ends with something that can be shown in a demo.
 - [x] Docker compose, CI workflow
 - [x] Unit tests, integration tests with Testcontainers (including the parallel seat claim test)
 
-## Phase 2: Buying tickets
-- [ ] Orders in Booking, purchase saga, `Idempotency-Key` on `POST /orders`
-- [ ] Payments service with Stripe test mode, webhook signature check, refunds
-- [ ] Ticketing service: issue tickets, signed QR codes, PDF in S3-compatible storage (MinIO locally)
+## Phase 2a: Buying tickets (done)
+- [x] Orders in Booking, orchestrated purchase saga, `Idempotency-Key` on `POST /orders`
+- [x] Unpaid orders expire; a late payment is refunded (compensation)
+- [x] Payments service with a simulated provider (Stripe test card names), refunds
+- [x] Tickets service: issue tickets, HMAC-signed QR codes
+- [x] Checkout and "My tickets" pages
+- [x] Unit tests for orders, payments and QR signing; integration tests for idempotency,
+      duplicate delivery and late payment
+
+## Phase 2b: After the purchase
+- [ ] Stripe test mode: Payment Element, webhook signature check
+- [ ] Ticket PDF in S3-compatible storage (MinIO locally)
 - [ ] Notifications worker: emails through Mailpit locally
 - [ ] Fiscalization of receipts (verify current Fiskalizacija 2.0 rules first)
-- [ ] "My tickets" page
 
 ## Phase 3: High demand and venue day
 - [ ] Virtual waiting room (Redis sorted set, admission tokens)
