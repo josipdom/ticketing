@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using Booking.Domain;
 using Booking.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -14,6 +15,10 @@ using Microsoft.Extensions.Time.Testing;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
+using RabbitMQ.Client;
+using RabbitMQ.Client.Exceptions;
+using Ticketing.BuildingBlocks.Messaging;
+using Ticketing.Contracts;
 using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
 using Testcontainers.Redis;
@@ -77,6 +82,42 @@ public sealed class BookingApiFactory : WebApplicationFactory<Program>, IAsyncLi
         await dbContext.SaveChangesAsync();
 
         return eventId;
+    }
+
+    // Plays the role of another service: puts an event straight on the exchange, the way an outbox would.
+    public async Task PublishAsync(IIntegrationEvent integrationEvent, Guid messageId)
+    {
+        var factory = new ConnectionFactory { Uri = new Uri(_rabbitMq.GetConnectionString()) };
+        await using var connection = await factory.CreateConnectionAsync();
+        await using var channel = await connection.CreateChannelAsync();
+        await WaitForConsumerQueueAsync(connection);
+
+        var properties = new BasicProperties
+        {
+            MessageId = messageId.ToString(),
+            Type = integrationEvent.GetType().Name,
+            ContentType = "application/json"
+        };
+        var body = JsonSerializer.SerializeToUtf8Bytes(integrationEvent, integrationEvent.GetType(), JsonSerializerOptions.Web);
+        await channel.BasicPublishAsync(RabbitMqConnection.Exchange, properties.Type, mandatory: false, properties, body);
+    }
+
+    // The consumer declares its queue when the host starts; a message published before that would be lost.
+    private static async Task WaitForConsumerQueueAsync(IConnection connection)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            await using var probe = await connection.CreateChannelAsync();
+            try
+            {
+                await probe.QueueDeclarePassiveAsync("booking");
+                return;
+            }
+            catch (OperationInterruptedException) when (attempt < 50)
+            {
+                await Task.Delay(100);
+            }
+        }
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
